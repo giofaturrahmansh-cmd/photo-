@@ -7,7 +7,42 @@
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PeerJS untuk koneksi WebRTC Real-Time -->
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+  const SUPABASE_URL = 'https://bkzdgodxanwweeknwgkl.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_4p-uCK0h98q1o4M004yGZg_sF4kO3BS';
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+  const params = new URLSearchParams(location.search);
+  const roomCode = (params.get('room') || 'LDR123').toUpperCase();
+
+  const statusEl = document.getElementById('roomStatus');
+  const partnerImg = document.getElementById('partnerPhoto');
+
+  const channel = supabase.channel(`photobooth-${roomCode}`, {
+    config: { broadcast: { self: false } }
+  });
+
+  channel
+    .on('broadcast', { event: 'foto' }, ({ payload }) => {
+      if (partnerImg && payload?.dataUrl) {
+        partnerImg.src = payload.dataUrl;
+      }
+      window.dispatchEvent(new CustomEvent('ldr-foto-masuk', { detail: payload }));
+    })
+    .subscribe((status) => {
+      if (statusEl) statusEl.textContent = `Room ${roomCode}: ${status}`;
+    });
+
+  window.kirimFotoKePasangan = async (dataUrl, extra = {}) => {
+    await channel.send({
+      type: 'broadcast',
+      event: 'foto',
+      payload: { dataUrl, ...extra }
+    });
+  };
+</script>
   <!-- Google Fonts: Inter & Playfair Display -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
